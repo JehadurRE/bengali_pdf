@@ -110,6 +110,10 @@ class BengaliShapedText extends pw.Widget {
               : 1,
           mode: PdfTextRenderingMode.invisible,
         );
+        // Text rendering mode is part of the PDF graphics state. Reset it
+        // explicitly so the following HarfBuzz glyph operations are visible.
+        context.canvas.reset();
+        context.canvas.setFillColor(color);
       }
       var lineGlyphIndex = 0;
       for (final cluster in line.clusters) {
