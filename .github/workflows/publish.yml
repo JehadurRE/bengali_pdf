@@ -1,0 +1,25 @@
+name: Publish to pub.dev
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    environment: pub.dev
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - name: Validate tag matches pubspec
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
+          test "v$VERSION" = "$GITHUB_REF_NAME"
+      - name: Publish
+        run: dart pub publish --force
