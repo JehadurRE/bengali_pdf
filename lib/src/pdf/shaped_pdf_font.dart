@@ -47,7 +47,10 @@ class BengaliShapedPdfFont extends PdfFont {
   final List<int> _glyphIds = <int>[0];
   final List<String?> _unicode = <String?>[null];
   final List<String> _actualText = <String>[''];
-  final Map<(int, String), int> _cids = <(int, String), int>{};
+  final List<bool> _clusterStarts = <bool>[false];
+  final List<bool> _clusterEnds = <bool>[false];
+  final Map<(int, String, int, int), int> _cids =
+      <(int, String, int, int), int>{};
 
   @override
   double get ascent => parser.ascent / parser.unitsPerEm;
@@ -61,18 +64,26 @@ class BengaliShapedPdfFont extends PdfFont {
   @override
   int get unitsPerEm => parser.unitsPerEm;
 
-  int _registerGlyph(int glyphId, String unicode) {
+  int _registerGlyph(
+    int glyphId,
+    String unicode, {
+    required bool clusterStart,
+    required bool clusterEnd,
+  }) {
     if (glyphId < 0 || glyphId >= parser.numGlyphs) {
       throw RangeError.range(glyphId, 0, parser.numGlyphs - 1, 'glyphId');
     }
-    return _cids.putIfAbsent((glyphId, unicode), () {
+    final key = (glyphId, unicode, clusterStart ? 1 : 0, clusterEnd ? 1 : 0);
+    return _cids.putIfAbsent(key, () {
       if (_glyphIds.length > 0xffff) {
         throw StateError('A PDF Type 0 font supports at most 65,535 CIDs.');
       }
       final cid = _glyphIds.length;
       _glyphIds.add(glyphId);
-      _unicode.add(unicode);
-      _actualText.add(unicode);
+      _unicode.add(clusterStart ? unicode : '');
+      _actualText.add(clusterStart ? unicode : '');
+      _clusterStarts.add(clusterStart);
+      _clusterEnds.add(clusterEnd);
       return cid;
     });
   }
@@ -87,8 +98,13 @@ class BengaliShapedPdfFont extends PdfFont {
       return const <int>[];
     }
     return List<int>.unmodifiable(<int>[
-      _registerGlyph(glyphIds.first, sourceText),
-      for (final glyphId in glyphIds.skip(1)) _registerGlyph(glyphId, ''),
+      for (var index = 0; index < glyphIds.length; index++)
+        _registerGlyph(
+          glyphIds[index],
+          sourceText,
+          clusterStart: index == 0,
+          clusterEnd: index == glyphIds.length - 1,
+        ),
     ]);
   }
 
@@ -165,11 +181,16 @@ class BengaliShapedPdfFont extends PdfFont {
         throw StateError('CID $cid was not registered with this shaped font.');
       }
       final unicode = _actualText[cid];
-      stream.putString(
-        ']TJ /Span <</ActualText <FEFF${_utf16BeHex(unicode)}>>> BDC [<',
-      );
-      stream.putString(cid.toRadixString(16).padLeft(4, '0'));
-      stream.putString('>]TJ EMC [');
+      final hexCid = cid.toRadixString(16).padLeft(4, '0');
+      if (_clusterStarts[cid]) {
+        stream.putString(
+          ']TJ /Span <</ActualText <FEFF${_utf16BeHex(unicode)}>>> BDC [',
+        );
+      }
+      stream.putString('<$hexCid>');
+      if (_clusterEnds[cid]) {
+        stream.putString(']TJ EMC [');
+      }
     }
   }
 

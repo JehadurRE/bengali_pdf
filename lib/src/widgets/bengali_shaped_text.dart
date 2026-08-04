@@ -92,15 +92,16 @@ class BengaliShapedText extends pw.Widget {
           cluster.glyphs.map((glyph) => glyph.glyphId).toList(growable: false),
           source,
         );
-        for (var index = 0; index < cluster.glyphs.length; index++) {
-          final glyph = cluster.glyphs[index];
-          context.canvas.drawString(
-            pdfFont,
-            fontSize,
-            pdfFont.encodeCid(clusterCids[index]),
-            penX + glyph.xOffset * scale,
-            penY + glyph.yOffset * scale,
-          );
+        final encodedCluster = clusterCids.map(pdfFont.encodeCid).join();
+        final firstGlyph = cluster.glyphs.first;
+        context.canvas.drawString(
+          pdfFont,
+          fontSize,
+          encodedCluster,
+          penX + firstGlyph.xOffset * scale,
+          penY + firstGlyph.yOffset * scale,
+        );
+        for (final glyph in cluster.glyphs) {
           penX += glyph.xAdvance * scale;
           penY += glyph.yAdvance * scale;
         }
