@@ -2,9 +2,10 @@
 
 > [!IMPORTANT]
 > Version 0.1.0 is a native-platform release candidate. Bengali text is shaped
-> with HarfBuzz and emitted through a Type 0 PDF font with `/ToUnicode` and
-> cluster-level `/ActualText` metadata. Human visual review is complete. Windows
-> is build-validated; Android, iOS, Linux, and macOS are validated by dedicated
+> with HarfBuzz and emitted through a Type 0 PDF font plus an invisible logical
+> Unicode layer for selection, copying, search, and highlight geometry. Human
+> visual review is complete. Windows is build-validated; Android, iOS, Linux,
+> and macOS are validated by dedicated
 > target CI jobs. Web remains deliberately outside the native release and is
 > tracked separately until an equivalent WebAssembly shaping backend is ready.
 
@@ -25,8 +26,8 @@ while painting the GSUB/GPOS glyph IDs and positions required by Bengali.
   compatibility; production Bengali output should use the shaped builder.
 - Explicit composition with `package:pdf` widgets for Latin or other scripts.
 - Native HarfBuzz backend on Android, iOS, Linux, macOS, and Windows.
-- Searchable Type 0 PDF embedding with explicit CID-to-GID, cluster-aware
-  `/ToUnicode`, and cluster-level `/ActualText` mappings.
+- Searchable Type 0 PDF embedding with explicit CID-to-GID plus an invisible
+  Unicode text layer that provides normal selection and search geometry.
 - Cluster-safe wrapping that never splits Bengali conjuncts or combining marks.
 
 ## Shaping architecture
@@ -34,9 +35,10 @@ while painting the GSUB/GPOS glyph IDs and positions required by Bengali.
 A Bengali Unicode font alone is insufficient. Bengali conjuncts and dependent
 vowel marks require OpenType GSUB/GPOS shaping. `bengali_pdf` shapes each run
 with HarfBuzz using the exact font face that is embedded in the PDF, then paints
-the returned glyph IDs, advances, and offsets. Original Unicode clusters are
-recorded in `/ToUnicode` and cluster-level `/ActualText`, preventing positioned
-visual glyph operations from changing the logical text exposed to extractors.
+the returned glyph IDs, advances, and offsets. A separate invisible Unicode
+text run is aligned to each visible line. Viewers use that logical layer for
+selection, copying, extraction, search, and visible search highlights, while
+the independently positioned Type 0 glyphs remain the rendered output.
 
 The native implementation is available on Android, iOS, Linux, macOS, and
 Windows through `package:harfbuzz_ffi`. Web is deliberately excluded from the native 0.1.0 platform declaration and
@@ -172,9 +174,10 @@ font is embedded only once.
 
 > [!NOTE]
 > Human review of the validation PDF confirmed conjuncts, vowel signs, reph/ra
-> forms, wrapping, and mixed content. Extraction is protected with cluster-level
-> `/ActualText` in addition to `/ToUnicode`. CI verifies the PDF structure and
-> runs exact Poppler extraction on the generated regression fixture.
+> forms, wrapping, and mixed content. The invisible logical Unicode layer gives
+> extraction and interaction a normal text-run geometry; visible shaped glyph
+> CIDs have empty Unicode mappings to prevent duplicate extraction. CI verifies
+> the PDF structure and runs exact Poppler extraction on the regression fixture.
 
 ## Licensing and attribution
 

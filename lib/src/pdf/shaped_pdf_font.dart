@@ -19,7 +19,9 @@ import 'package:pdf/widgets.dart' as pw;
 /// This is intentionally separate from [PdfTtfFont], whose character-driven
 /// subsetter cannot include glyphs that are reachable only through OpenType
 /// GSUB. The bridge embeds the exact source font and supplies an explicit
-/// CID-to-GID map plus a cluster-aware `/ToUnicode` CMap.
+/// CID-to-GID map for visible glyphs. Logical text is provided separately by
+/// the widget's hidden Unicode text layer so viewers get reliable selection,
+/// copy, search, and highlight geometry.
 class BengaliShapedPdfFont extends PdfFont {
   /// Creates a shaped PDF font backed by the exact bytes used for shaping.
   BengaliShapedPdfFont(PdfDocument document, ByteData bytes)
@@ -44,8 +46,7 @@ class BengaliShapedPdfFont extends PdfFont {
 
   final List<int> _glyphIds = <int>[0];
   final List<String?> _unicode = <String?>[null];
-  final List<_ActualTextBoundary?> _actualText = <_ActualTextBoundary?>[null];
-  final Map<_GlyphMapping, int> _cids = <_GlyphMapping, int>{};
+  final Map<int, int> _cids = <int, int>{};
 
   @override
   double get ascent => parser.ascent / parser.unitsPerEm;
@@ -59,80 +60,30 @@ class BengaliShapedPdfFont extends PdfFont {
   @override
   int get unitsPerEm => parser.unitsPerEm;
 
-  int _registerGlyph(
-    int glyphId, {
-    String? sourceText,
-    _ActualTextBoundary? actualText,
-  }) {
+  int _registerGlyph(int glyphId) {
     if (glyphId < 0 || glyphId >= parser.numGlyphs) {
       throw RangeError.range(glyphId, 0, parser.numGlyphs - 1, 'glyphId');
     }
-    final key = _GlyphMapping(glyphId, sourceText, actualText);
-    return _cids.putIfAbsent(key, () {
+    return _cids.putIfAbsent(glyphId, () {
       if (_glyphIds.length > 0xffff) {
         throw StateError('A PDF Type 0 font supports at most 65,535 CIDs.');
       }
       final cid = _glyphIds.length;
       _glyphIds.add(glyphId);
-      _unicode.add(sourceText);
-      _actualText.add(actualText);
+      // Visible glyphs are intentionally excluded from extraction. The widget
+      // adds a separate selectable logical text layer with accurate geometry.
+      _unicode.add('');
       return cid;
     });
   }
 
   /// Registers all glyphs in one source cluster and returns their CIDs.
-  ///
-  /// Extraction maps the complete source cluster to the final glyph. Earlier
-  /// glyphs map to an empty Unicode string. This retains one Unicode mapping
-  /// per cluster while preserving every positioned visual glyph.
-  List<int> registerCluster(String sourceText, List<int> glyphIds) {
-    final mappings = <_GlyphMapping>[
-      for (var index = 0; index < glyphIds.length; index++)
-        _GlyphMapping(glyphIds[index], '', switch (index) {
-          0 when glyphIds.length == 1 => _ActualTextBoundary.single(sourceText),
-          0 => _ActualTextBoundary.begin(sourceText),
-          _ when index == glyphIds.length - 1 =>
-            const _ActualTextBoundary.end(),
-          _ => null,
-        }),
-    ];
-    return List<int>.unmodifiable(
-      mappings.map(
-        (mapping) => _registerGlyph(
-          mapping.glyphId,
-          sourceText: mapping.sourceText,
-          actualText: mapping.actualText,
-        ),
-      ),
-    );
-  }
+  List<int> registerCluster(List<int> glyphIds) =>
+      List<int>.unmodifiable(glyphIds.map(_registerGlyph));
 
-  /// Registers a complete positioned visual run under one logical text value.
-  ///
-  /// The first CID opens `/ActualText` and the final CID closes it. Intermediate
-  /// glyph operations stay inside the same marked-content span, preventing PDF
-  /// extractors from inferring spaces between independently positioned glyphs.
-  List<int> registerPositionedRun(String sourceText, List<int> glyphIds) {
-    if (glyphIds.isEmpty) {
-      return const <int>[];
-    }
-    return List<int>.unmodifiable(<int>[
-      for (var index = 0; index < glyphIds.length; index++)
-        _registerGlyph(
-          glyphIds[index],
-          sourceText: '',
-          actualText: switch (index) {
-            0 when glyphIds.length == 1 => _ActualTextBoundary.single(
-              sourceText,
-            ),
-            0 => _ActualTextBoundary.begin(sourceText),
-            _ when index == glyphIds.length - 1 =>
-              const _ActualTextBoundary.end(),
-            _ => null,
-          },
-        ),
-    ]);
-  }
+  /// Registers a complete positioned visual run and returns its CIDs.
+  List<int> registerPositionedRun(List<int> glyphIds) =>
+      registerCluster(glyphIds);
 
   /// Encodes a registered CID as the temporary string accepted by
   /// [PdfGraphics.drawString].
@@ -202,30 +153,14 @@ class BengaliShapedPdfFont extends PdfFont {
 
   @override
   void putText(PdfStream stream, String text) {
-    final cids = text.runes.toList(growable: false);
-    for (final cid in cids) {
+    stream.putByte(0x3c);
+    for (final cid in text.runes) {
       if (cid <= 0 || cid >= _glyphIds.length) {
         throw StateError('CID $cid was not registered with this shaped font.');
       }
-    }
-
-    final boundary = cids.isEmpty ? null : _actualText[cids.first];
-    if (boundary?.sourceText case final actualText?) {
-      // PdfGraphics.drawString encloses putText output in a TJ array. Close the
-      // empty outer array, start marked content, then reopen an array for the
-      // real glyph. Keeping BDC/EMC outside TJ is required by the PDF grammar.
-      stream.putString(
-        ']TJ /Span <</ActualText <FEFF${_utf16BeHex(actualText)}>>> BDC [',
-      );
-    }
-    stream.putByte(0x3c);
-    for (final cid in cids) {
       stream.putString(cid.toRadixString(16).padLeft(4, '0'));
     }
     stream.putByte(0x3e);
-    if (boundary?.endsCluster ?? false) {
-      stream.putString(']TJ EMC [');
-    }
   }
 
   @override
@@ -233,27 +168,17 @@ class BengaliShapedPdfFont extends PdfFont {
     final metrics = s.runes.map(glyphMetrics);
     return PdfFontMetrics.append(metrics, letterSpacing: letterSpacing);
   }
-
-  static String _utf16BeHex(String value) {
-    final bytes = <int>[];
-    for (final unit in value.codeUnits) {
-      bytes
-        ..add((unit >> 8) & 0xff)
-        ..add(unit & 0xff);
-    }
-    return bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join()
-        .toUpperCase();
-  }
 }
 
-/// Lazy widget-font wrapper that owns one shaped font per PDF document.
+/// Lazy widget-font wrapper that owns the shaped and logical fonts for one PDF
+/// document.
 class BengaliShapedFont extends pw.Font {
   /// Creates a widget-font wrapper for [bytes].
   BengaliShapedFont(ByteData bytes) : _bytes = bytes;
 
   final ByteData _bytes;
+  final Expando<_BengaliLogicalPdfFont> _logicalFonts =
+      Expando<_BengaliLogicalPdfFont>();
 
   @override
   PdfFont buildFont(PdfDocument pdfDocument) =>
@@ -263,41 +188,31 @@ class BengaliShapedFont extends pw.Font {
   BengaliShapedPdfFont resolve(pw.Context context) =>
       getFont(context) as BengaliShapedPdfFont;
 
+  /// Returns a Unicode-encoding font used only for the invisible selection and
+  /// extraction layer.
+  PdfFont resolveLogical(pw.Context context) =>
+      _logicalFonts[context.document] ??= _BengaliLogicalPdfFont(
+        context.document,
+        _bytes,
+      );
+
   @override
   String get fontName => TtfParser(_bytes).fontName;
 }
 
-class _GlyphMapping {
-  const _GlyphMapping(this.glyphId, this.sourceText, this.actualText);
-
-  final int glyphId;
-  final String? sourceText;
-  final _ActualTextBoundary? actualText;
+class _BengaliLogicalPdfFont extends PdfTtfFont {
+  _BengaliLogicalPdfFont(super.document, super.bytes);
 
   @override
-  bool operator ==(Object other) =>
-      other is _GlyphMapping &&
-      glyphId == other.glyphId &&
-      sourceText == other.sourceText &&
-      actualText == other.actualText;
-
-  @override
-  int get hashCode => Object.hash(glyphId, sourceText, actualText);
-}
-
-class _ActualTextBoundary {
-  const _ActualTextBoundary._(this.sourceText, this.endsCluster);
-
-  const _ActualTextBoundary.begin(String sourceText)
-    : this._(sourceText, false);
-
-  const _ActualTextBoundary.single(String sourceText)
-    : this._(sourceText, true);
-
-  const _ActualTextBoundary.end() : this._(null, true);
-
-  final String? sourceText;
-  final bool endsCluster;
+  void putText(PdfStream stream, String text) {
+    final utf16 = text.codeUnits
+        .map((unit) => unit.toRadixString(16).padLeft(4, '0'))
+        .join()
+        .toUpperCase();
+    stream.putString(']TJ /Span <</ActualText <FEFF$utf16>>> BDC [');
+    super.putText(stream, text);
+    stream.putString(']TJ EMC [');
+  }
 }
 
 class _BengaliToUnicodeCMap extends PdfObjectStream {

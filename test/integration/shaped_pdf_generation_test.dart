@@ -9,7 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('embeds shaped glyph IDs with searchable cluster Unicode', () async {
+  test('embeds shaped glyphs with a selectable hidden Unicode layer', () async {
     final bytes = await File(
       'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
     ).readAsBytes();
@@ -68,6 +68,7 @@ void main() {
     expect(pdfSource, contains('<0002> <>'));
     expect(pdfSource, contains('<0003> <>'));
     expect(pdfSource, contains('/ActualText <FEFF099509CD09B7>'));
+    expect(pdfSource, contains('3 Tr'));
     expect(pdfSource, contains('<0001>'));
   });
 
@@ -108,5 +109,6 @@ void main() {
 
     expect(source, contains('<0001> <>'));
     expect(source, contains('/ActualText <FEFF099509CD09B7>'));
+    expect(source, contains('3 Tr'));
   });
 }

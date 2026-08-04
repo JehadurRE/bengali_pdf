@@ -2,8 +2,8 @@
 
 Initial professional fork maintained by JehadurRE.
 
-> Native release candidate: HarfBuzz shaping, exact cluster `/ActualText`, human
-> visual review, target-specific CI, PDF-embedding tests, and a successful
+> Native release candidate: HarfBuzz shaping, a selectable logical Unicode text
+> layer, human visual review, target-specific CI, PDF-embedding tests, and a successful
 > Windows debug build are complete. Web remains a separately tracked WASM
 > backend and is not part of the native 0.1.0 release.
 
@@ -25,9 +25,9 @@ Initial professional fork maintained by JehadurRE.
   checks.
 - Added native HarfBuzz GSUB/GPOS shaping on Android, iOS, Linux, macOS, and
   Windows using the exact embedded font bytes and face index.
-- Added a package-local Type 0 PDF font bridge with explicit CID-to-GID,
-  multi-codepoint `/ToUnicode`, and cluster-level `/ActualText` mappings for
-  exact logical Bengali extraction.
+- Added a package-local Type 0 PDF font bridge with explicit CID-to-GID and a
+  width-aligned invisible Unicode layer for exact extraction, selection,
+  copying, search, and highlight geometry.
 - Added cluster-safe multiline wrapping and deterministic tests for conjuncts,
   vowel marks, source-cluster preservation, and PDF extraction metadata.
 - Added `BengaliPdfTextBuilder` to share one embedded shaped font across many

@@ -4,13 +4,15 @@ import 'package:pdf/widgets.dart' as pw;
 import '../pdf/shaped_pdf_font.dart';
 import '../shaping/bengali_shaping.dart';
 
-/// Searchable PDF text rendered from an OpenType-shaped glyph run.
+/// Searchable and selectable PDF text rendered from an OpenType-shaped glyph
+/// run.
 ///
 /// The widget paints HarfBuzz glyph IDs at their exact advances and offsets.
 /// It wraps only at shaped-cluster boundaries, preferring whitespace and
 /// explicit newlines, so Bengali conjuncts and combining-mark clusters are
-/// never split. The associated Type 0 font maps every cluster back to the
-/// original Unicode for selection, copying, and search.
+/// never split. A hidden logical text layer supplies selection, copying,
+/// search, and highlight geometry while the shaped glyph layer supplies the
+/// visible output.
 class BengaliShapedText extends pw.Widget {
   /// Creates a shaped text widget.
   BengaliShapedText({
@@ -69,6 +71,7 @@ class BengaliShapedText extends pw.Widget {
   void paint(pw.Context context) {
     super.paint(context);
     final pdfFont = font.resolve(context);
+    final logicalFont = font.resolveLogical(context);
     final scale = fontSize / run.unitsPerEm;
     final lineHeight =
         (pdfFont.ascent - pdfFont.descent) * fontSize * lineSpacing;
@@ -91,9 +94,23 @@ class BengaliShapedText extends pw.Widget {
           .expand((cluster) => cluster.glyphs)
           .toList(growable: false);
       final lineCids = pdfFont.registerPositionedRun(
-        lineText,
         lineGlyphs.map((glyph) => glyph.glyphId).toList(growable: false),
       );
+      if (lineText.isNotEmpty) {
+        final logicalWidth =
+            logicalFont.stringMetrics(lineText).width * fontSize;
+        context.canvas.drawString(
+          logicalFont,
+          fontSize,
+          lineText,
+          box!.left,
+          baseline,
+          scale: logicalWidth > 0 && line.width > 0
+              ? line.width / logicalWidth
+              : 1,
+          mode: PdfTextRenderingMode.invisible,
+        );
+      }
       var lineGlyphIndex = 0;
       for (final cluster in line.clusters) {
         final source = run.sourceText.substring(
