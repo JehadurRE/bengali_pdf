@@ -9,7 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('embeds shaped glyphs with a selectable hidden Unicode layer', () async {
+  test('embeds shaped glyphs as one selectable Unicode layer', () async {
     final bytes = await File(
       'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
     ).readAsBytes();
@@ -64,12 +64,12 @@ void main() {
     expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
     expect(pdfSource, contains('/CIDToGIDMap'));
     expect(pdfSource, contains('/ToUnicode'));
-    expect(pdfSource, contains('<0001> <>'));
+    expect(pdfSource, contains('<0001> <099509CD09B7>'));
     expect(pdfSource, contains('<0002> <>'));
     expect(pdfSource, contains('<0003> <>'));
     expect(pdfSource, contains('/ActualText <FEFF099509CD09B7>'));
-    expect(pdfSource, contains('/Artifact BMC'));
-    expect(pdfSource, contains('3 Tr'));
+    expect(pdfSource, isNot(contains('/Artifact')));
+    expect(pdfSource, isNot(contains('3 Tr')));
     expect(pdfSource, contains('<0001>'));
   });
 
@@ -108,9 +108,9 @@ void main() {
     final pdfBytes = await document.save();
     final source = latin1.decode(pdfBytes, allowInvalid: true);
 
-    expect(source, contains('<0001> <>'));
+    expect(source, contains('<0001> <099509CD09B7>'));
     expect(source, contains('/ActualText <FEFF099509CD09B7>'));
-    expect(source, contains('/Artifact BMC'));
-    expect(source, contains('3 Tr'));
+    expect(source, isNot(contains('/Artifact')));
+    expect(source, isNot(contains('3 Tr')));
   });
 }

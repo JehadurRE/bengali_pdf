@@ -19,9 +19,9 @@ import 'package:pdf/widgets.dart' as pw;
 /// This is intentionally separate from [PdfTtfFont], whose character-driven
 /// subsetter cannot include glyphs that are reachable only through OpenType
 /// GSUB. The bridge embeds the exact source font and supplies an explicit
-/// CID-to-GID map for visible glyphs. Logical text is provided separately by
-/// the widget's hidden Unicode text layer so viewers get reliable selection,
-/// copy, search, and highlight geometry.
+/// CID-to-GID map for shaped glyphs. Each visible glyph CID carries its source
+/// cluster mapping, so the PDF has one selectable text representation rather
+/// than overlapping visible and hidden layers.
 class BengaliShapedPdfFont extends PdfFont {
   /// Creates a shaped PDF font backed by the exact bytes used for shaping.
   BengaliShapedPdfFont(PdfDocument document, ByteData bytes)
@@ -46,7 +46,8 @@ class BengaliShapedPdfFont extends PdfFont {
 
   final List<int> _glyphIds = <int>[0];
   final List<String?> _unicode = <String?>[null];
-  final Map<int, int> _cids = <int, int>{};
+  final List<String> _actualText = <String>[''];
+  final Map<(int, String), int> _cids = <(int, String), int>{};
 
   @override
   double get ascent => parser.ascent / parser.unitsPerEm;
@@ -60,30 +61,36 @@ class BengaliShapedPdfFont extends PdfFont {
   @override
   int get unitsPerEm => parser.unitsPerEm;
 
-  int _registerGlyph(int glyphId) {
+  int _registerGlyph(int glyphId, String unicode) {
     if (glyphId < 0 || glyphId >= parser.numGlyphs) {
       throw RangeError.range(glyphId, 0, parser.numGlyphs - 1, 'glyphId');
     }
-    return _cids.putIfAbsent(glyphId, () {
+    return _cids.putIfAbsent((glyphId, unicode), () {
       if (_glyphIds.length > 0xffff) {
         throw StateError('A PDF Type 0 font supports at most 65,535 CIDs.');
       }
       final cid = _glyphIds.length;
       _glyphIds.add(glyphId);
-      // Visible glyphs are intentionally excluded from extraction. The widget
-      // adds a separate selectable logical text layer with accurate geometry.
-      _unicode.add('');
+      _unicode.add(unicode);
+      _actualText.add(unicode);
       return cid;
     });
   }
 
   /// Registers all glyphs in one source cluster and returns their CIDs.
-  List<int> registerCluster(List<int> glyphIds) =>
-      List<int>.unmodifiable(glyphIds.map(_registerGlyph));
-
-  /// Registers a complete positioned visual run and returns its CIDs.
-  List<int> registerPositionedRun(List<int> glyphIds) =>
-      registerCluster(glyphIds);
+  ///
+  /// The complete source cluster is assigned to the first glyph. Additional
+  /// glyphs use an empty mapping so copying the visible run emits the logical
+  /// cluster exactly once while retaining every shaped glyph for rendering.
+  List<int> registerCluster(List<int> glyphIds, String sourceText) {
+    if (glyphIds.isEmpty) {
+      return const <int>[];
+    }
+    return List<int>.unmodifiable(<int>[
+      _registerGlyph(glyphIds.first, sourceText),
+      for (final glyphId in glyphIds.skip(1)) _registerGlyph(glyphId, ''),
+    ]);
+  }
 
   /// Encodes a registered CID as the temporary string accepted by
   /// [PdfGraphics.drawString].
@@ -133,15 +140,15 @@ class BengaliShapedPdfFont extends PdfFont {
       '/Type': const PdfName('/Font'),
       '/Subtype': const PdfName('/CIDFontType2'),
       '/BaseFont': PdfName('/$fontName'),
+      '/CIDSystemInfo': PdfDict.values({
+        '/Registry': PdfString.fromString('Adobe'),
+        '/Ordering': PdfString.fromString('Identity-H'),
+        '/Supplement': const PdfNum(0),
+      }),
       '/FontDescriptor': _descriptor.ref(),
       '/CIDToGIDMap': _cidToGidMap.ref(),
       '/DW': const PdfNum(1000),
       '/W': PdfArray([const PdfNum(0), widths]),
-      '/CIDSystemInfo': PdfDict.values({
-        '/Registry': PdfString.fromString('Adobe'),
-        '/Ordering': PdfString.fromString('Identity'),
-        '/Supplement': const PdfNum(0),
-      }),
     });
 
     params['/Subtype'] = const PdfName('/Type0');
@@ -153,18 +160,23 @@ class BengaliShapedPdfFont extends PdfFont {
 
   @override
   void putText(PdfStream stream, String text) {
-    // The visible shaped glyphs are presentation-only. Marking them as PDF
-    // artifacts prevents viewers that ignore empty ToUnicode mappings from
-    // falling back to CID values and mixing glyph garbage into copied text.
-    stream.putString(']TJ /Artifact BMC [<');
     for (final cid in text.runes) {
       if (cid <= 0 || cid >= _glyphIds.length) {
         throw StateError('CID $cid was not registered with this shaped font.');
       }
+      final unicode = _actualText[cid];
+      stream.putString(
+        ']TJ /Span <</ActualText <FEFF${_utf16BeHex(unicode)}>>> BDC [<',
+      );
       stream.putString(cid.toRadixString(16).padLeft(4, '0'));
+      stream.putString('>]TJ EMC [');
     }
-    stream.putString('>]TJ EMC [');
   }
+
+  static String _utf16BeHex(String value) => value.codeUnits
+      .map((unit) => unit.toRadixString(16).padLeft(4, '0'))
+      .join()
+      .toUpperCase();
 
   @override
   PdfFontMetrics stringMetrics(String s, {double letterSpacing = 0}) {
@@ -173,15 +185,12 @@ class BengaliShapedPdfFont extends PdfFont {
   }
 }
 
-/// Lazy widget-font wrapper that owns the shaped and logical fonts for one PDF
-/// document.
+/// Lazy widget-font wrapper that owns the shaped font for one PDF document.
 class BengaliShapedFont extends pw.Font {
   /// Creates a widget-font wrapper for [bytes].
   BengaliShapedFont(ByteData bytes) : _bytes = bytes;
 
   final ByteData _bytes;
-  final Expando<_BengaliLogicalPdfFont> _logicalFonts =
-      Expando<_BengaliLogicalPdfFont>();
 
   @override
   PdfFont buildFont(PdfDocument pdfDocument) =>
@@ -191,31 +200,8 @@ class BengaliShapedFont extends pw.Font {
   BengaliShapedPdfFont resolve(pw.Context context) =>
       getFont(context) as BengaliShapedPdfFont;
 
-  /// Returns a Unicode-encoding font used only for the invisible selection and
-  /// extraction layer.
-  PdfFont resolveLogical(pw.Context context) =>
-      _logicalFonts[context.document] ??= _BengaliLogicalPdfFont(
-        context.document,
-        _bytes,
-      );
-
   @override
   String get fontName => TtfParser(_bytes).fontName;
-}
-
-class _BengaliLogicalPdfFont extends PdfTtfFont {
-  _BengaliLogicalPdfFont(super.document, super.bytes);
-
-  @override
-  void putText(PdfStream stream, String text) {
-    final utf16 = text.codeUnits
-        .map((unit) => unit.toRadixString(16).padLeft(4, '0'))
-        .join()
-        .toUpperCase();
-    stream.putString(']TJ /Span <</ActualText <FEFF$utf16>>> BDC [');
-    super.putText(stream, text);
-    stream.putString(']TJ EMC [');
-  }
 }
 
 class _BengaliToUnicodeCMap extends PdfObjectStream {
@@ -297,7 +283,8 @@ class _BengaliShapedFontDescriptor extends PdfObject<PdfDict> {
     super.prepare();
     params['/FontName'] = PdfName('/${font.fontName}');
     params['/FontFile2'] = fontFile.ref();
-    params['/Flags'] = const PdfNum(4);
+    // The font is Unicode-encoded through ToUnicode, not a symbolic font.
+    params['/Flags'] = const PdfNum(32);
     params['/FontBBox'] = PdfArray.fromNum(<int>[
       (font.parser.xMin / font.unitsPerEm * 1000).round(),
       (font.parser.yMin / font.unitsPerEm * 1000).round(),

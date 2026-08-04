@@ -4,7 +4,6 @@ build/
 coverage/
 doc/api/
 outputs/
-tool/
 *.iml
 *.log
 .DS_Store
@@ -17,4 +16,3 @@ pubspec_overrides.yaml
 example/.dart_tool/
 example/build/
 test/goldens/failures/
-test/manual/

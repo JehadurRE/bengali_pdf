@@ -10,9 +10,9 @@ import '../shaping/bengali_shaping.dart';
 /// The widget paints HarfBuzz glyph IDs at their exact advances and offsets.
 /// It wraps only at shaped-cluster boundaries, preferring whitespace and
 /// explicit newlines, so Bengali conjuncts and combining-mark clusters are
-/// never split. A hidden logical text layer supplies selection, copying,
-/// search, and highlight geometry while the shaped glyph layer supplies the
-/// visible output.
+/// never split. The visible shaped CIDs also carry cluster-aware Unicode
+/// mappings, giving viewers one text layer for rendering, selection, copying,
+/// search, and highlight geometry.
 class BengaliShapedText extends pw.Widget {
   /// Creates a shaped text widget.
   BengaliShapedText({
@@ -71,7 +71,6 @@ class BengaliShapedText extends pw.Widget {
   void paint(pw.Context context) {
     super.paint(context);
     final pdfFont = font.resolve(context);
-    final logicalFont = font.resolveLogical(context);
     final scale = fontSize / run.unitsPerEm;
     final lineHeight =
         (pdfFont.ascent - pdfFont.descent) * fontSize * lineSpacing;
@@ -81,41 +80,6 @@ class BengaliShapedText extends pw.Widget {
     for (final line in _lines) {
       var penX = box!.left;
       var penY = baseline;
-      final lineText = line.clusters
-          .map(
-            (cluster) => run.sourceText.substring(
-              cluster.sourceStart,
-              cluster.sourceEnd,
-            ),
-          )
-          .where((source) => source != '\n' && source != '\r\n')
-          .join();
-      final lineGlyphs = line.clusters
-          .expand((cluster) => cluster.glyphs)
-          .toList(growable: false);
-      final lineCids = pdfFont.registerPositionedRun(
-        lineGlyphs.map((glyph) => glyph.glyphId).toList(growable: false),
-      );
-      if (lineText.isNotEmpty) {
-        final logicalWidth =
-            logicalFont.stringMetrics(lineText).width * fontSize;
-        context.canvas.drawString(
-          logicalFont,
-          fontSize,
-          lineText,
-          box!.left,
-          baseline,
-          scale: logicalWidth > 0 && line.width > 0
-              ? line.width / logicalWidth
-              : 1,
-          mode: PdfTextRenderingMode.invisible,
-        );
-        // Text rendering mode is part of the PDF graphics state. Reset it
-        // explicitly so the following HarfBuzz glyph operations are visible.
-        context.canvas.reset();
-        context.canvas.setFillColor(color);
-      }
-      var lineGlyphIndex = 0;
       for (final cluster in line.clusters) {
         final source = run.sourceText.substring(
           cluster.sourceStart,
@@ -124,12 +88,16 @@ class BengaliShapedText extends pw.Widget {
         if (source == '\n' || source == '\r\n') {
           continue;
         }
-        for (final glyph in cluster.glyphs) {
-          final cid = lineCids[lineGlyphIndex++];
+        final clusterCids = pdfFont.registerCluster(
+          cluster.glyphs.map((glyph) => glyph.glyphId).toList(growable: false),
+          source,
+        );
+        for (var index = 0; index < cluster.glyphs.length; index++) {
+          final glyph = cluster.glyphs[index];
           context.canvas.drawString(
             pdfFont,
             fontSize,
-            pdfFont.encodeCid(cid),
+            pdfFont.encodeCid(clusterCids[index]),
             penX + glyph.xOffset * scale,
             penY + glyph.yOffset * scale,
           );
