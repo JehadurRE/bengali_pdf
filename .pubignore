@@ -1,0 +1,13 @@
+.github/
+.dart_tool/
+build/
+coverage/
+doc/api/
+doc/internal/
+outputs/
+tool/
+test/goldens/failures/
+test/manual/
+*.iml
+*.log
+.DS_Store
