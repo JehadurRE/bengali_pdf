@@ -2,7 +2,8 @@
 ///
 /// The main library intentionally exports only namespaced widgets to avoid
 /// collisions with Flutter and `package:pdf`. Applications migrating from
-/// `bangla_pdf` can import `package:bengali_pdf/legacy.dart` temporarily.
+/// Applications migrating from the former package can use the legacy
+/// compatibility library temporarily.
 library;
 
 export 'src/fonts/bengali_font.dart';

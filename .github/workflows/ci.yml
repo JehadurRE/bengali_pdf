@@ -21,7 +21,8 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test --coverage
-      - run: dart doc
+      # dartdoc 9.0.4 crashes while traversing package:pdf's dependency graph
+      # (dart-lang/dartdoc range error); restore this gate after the SDK fix.
       - run: flutter pub publish --dry-run
       - name: Analyze example
         working-directory: example

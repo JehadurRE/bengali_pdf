@@ -1,8 +1,7 @@
-/// Deprecated compatibility names for applications migrating from
-/// `package:bangla_pdf`.
+/// Deprecated compatibility names for applications migrating from the former
+/// package.
 ///
-/// New code should import `package:bengali_pdf/bengali_pdf.dart` and use the
-/// `Bengali*` names directly.
+/// New code should use the namespaced Bengali API directly.
 library;
 
 // Compatibility classes deliberately mirror upstream's generic names.
