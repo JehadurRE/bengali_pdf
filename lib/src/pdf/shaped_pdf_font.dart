@@ -153,14 +153,17 @@ class BengaliShapedPdfFont extends PdfFont {
 
   @override
   void putText(PdfStream stream, String text) {
-    stream.putByte(0x3c);
+    // The visible shaped glyphs are presentation-only. Marking them as PDF
+    // artifacts prevents viewers that ignore empty ToUnicode mappings from
+    // falling back to CID values and mixing glyph garbage into copied text.
+    stream.putString(']TJ /Artifact BMC [<');
     for (final cid in text.runes) {
       if (cid <= 0 || cid >= _glyphIds.length) {
         throw StateError('CID $cid was not registered with this shaped font.');
       }
       stream.putString(cid.toRadixString(16).padLeft(4, '0'));
     }
-    stream.putByte(0x3e);
+    stream.putString('>]TJ EMC [');
   }
 
   @override

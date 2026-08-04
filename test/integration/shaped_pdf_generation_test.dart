@@ -68,6 +68,7 @@ void main() {
     expect(pdfSource, contains('<0002> <>'));
     expect(pdfSource, contains('<0003> <>'));
     expect(pdfSource, contains('/ActualText <FEFF099509CD09B7>'));
+    expect(pdfSource, contains('/Artifact BMC'));
     expect(pdfSource, contains('3 Tr'));
     expect(pdfSource, contains('<0001>'));
   });
@@ -109,6 +110,7 @@ void main() {
 
     expect(source, contains('<0001> <>'));
     expect(source, contains('/ActualText <FEFF099509CD09B7>'));
+    expect(source, contains('/Artifact BMC'));
     expect(source, contains('3 Tr'));
   });
 }

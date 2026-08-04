@@ -64,8 +64,10 @@ Each visual glyph remains independently positioned. Before painting it, the
 widget emits one invisible Unicode text operation for the source line and
 horizontally aligns its text matrix with the shaped line width. That operation
 gives viewers continuous geometry for selection and search highlighting. The
-visible shaped CIDs map to empty Unicode strings, so extractors receive the
-logical line exactly once. The generated regression PDF is checked with Poppler
+visible shaped CIDs map to empty Unicode strings and are marked as PDF
+artifacts, so viewers cannot fall back to CID values and mix visual glyph codes
+into copied text. Extractors receive the logical line exactly once. The
+generated regression PDF is checked with Poppler
 in CI, while human review has confirmed conjuncts, vowel signs, reph/ra forms,
 wrapping, and mixed content.
 
