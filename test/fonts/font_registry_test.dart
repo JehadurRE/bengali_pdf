@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bengali_pdf/bengali_pdf.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,10 +21,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('registry deduplicates concurrent loads', () async {
-    final data = await rootBundle.load(
-      'packages/bengali_pdf/assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
-    );
-    final loader = _CountingLoader(data.buffer.asUint8List());
+    final bytes = await File(
+      'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
+    ).readAsBytes();
+    final loader = _CountingLoader(bytes);
     final registry = BengaliFontRegistry();
     const descriptor = BengaliFontDescriptor(family: 'Test', source: 'test');
 

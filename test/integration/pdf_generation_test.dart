@@ -1,5 +1,6 @@
+import 'dart:io';
+
 import 'package:bengali_pdf/bengali_pdf.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -10,10 +11,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('generates a PDF for the complete Bengali corpus', () async {
-    final data = await rootBundle.load(
-      'packages/bengali_pdf/assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
-    );
-    final font = pw.Font.ttf(data);
+    final fontBytes = await File(
+      'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
+    ).readAsBytes();
+    final font = pw.Font.ttf(fontBytes.buffer.asByteData());
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
