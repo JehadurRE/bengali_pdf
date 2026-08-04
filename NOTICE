@@ -1,0 +1,25 @@
+# Notices and third-party licenses
+
+## Upstream `bangla_pdf`
+
+This project is a substantially reworked fork of
+<https://github.com/zamansheikh/bangla_pdf>.
+
+Original code: Copyright (c) 2025, Zaman Sheikh. Licensed under the BSD
+3-Clause License reproduced in `LICENSE`. The upstream author's name is used
+only for required attribution and does not imply endorsement.
+
+## Noto Sans Bengali
+
+The unmodified variable font at
+`assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf` is sourced from
+Google Fonts / The Noto Project:
+
+- Source: <https://github.com/google/fonts/tree/main/ofl/notosansbengali>
+- Upstream project: <https://github.com/notofonts/bengali>
+- Copyright: 2022 The Noto Project Authors
+- License: SIL Open Font License 1.1
+- SHA-256: `dcd42978094e584a849c84a51450eeac40c8826057d566ea6d4b9627a403a05a`
+
+The complete font license is distributed beside the font as
+`assets/fonts/noto_sans_bengali/OFL.txt`. The font binary has not been modified.

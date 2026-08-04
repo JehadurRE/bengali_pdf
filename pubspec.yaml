@@ -1,12 +1,13 @@
-name: bangla_pdf
-description: A package to fix broken font issues in PDFs for Bangla text.
-version: 1.0.6
-homepage: https://github.com/zamansheikh/bangla_pdf
-issue_tracker: https://github.com/zamansheikh/bangla_pdf/issues
-documentation: https://github.com/zamansheikh/bangla_pdf/wiki
+name: bengali_pdf
+description: HarfBuzz-shaped, searchable Bengali PDF text for native Flutter platforms, with bundled Noto Sans Bengali and custom font providers.
+version: 0.1.0
+homepage: https://github.com/JehadurRE/bengali_pdf
+repository: https://github.com/JehadurRE/bengali_pdf
+issue_tracker: https://github.com/JehadurRE/bengali_pdf/issues
+documentation: https://github.com/JehadurRE/bengali_pdf/tree/main/doc
 
 screenshots:
-  - description: 'bangla_pdf Preview'
+  - description: Bengali PDF example showing mixed-script text, typography, lists, and tables.
     path: preview/preview.png
 
 topics:
@@ -16,23 +17,30 @@ topics:
   - fonts
   - pdf-generation
 
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
 environment:
-  sdk: ^3.5.4
-  flutter: '>=3.3.0'
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
 
 dependencies:
+  ffi: ^2.2.0
   flutter:
     sdk: flutter
-  pdf: ^3.11.3
-  plugin_platform_interface: ^2.1.8
-  
+  harfbuzz_ffi: ^0.4.2
+  pdf: ^3.13.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  lint: ^2.8.0
-
+  lints: ^6.0.0
 
 flutter:
-
-    
+  assets:
+    - assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf
+    - assets/fonts/noto_sans_bengali/OFL.txt
