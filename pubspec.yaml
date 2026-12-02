@@ -25,14 +25,14 @@ platforms:
   windows:
 
 environment:
-  sdk: ^3.12.0
-  flutter: ">=3.44.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   ffi: ^2.2.0
   flutter:
     sdk: flutter
-  harfbuzz_ffi: ^0.4.2
+  harfbuzz_ffi: ^0.5.1
   pdf: ^3.13.0
 
 dev_dependencies:

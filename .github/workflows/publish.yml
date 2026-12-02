@@ -1,3 +1,9 @@
+# Publishes to pub.dev when a tag like v0.1.1 is pushed.
+# Requires automated publishing to be enabled once on pub.dev:
+# pub.dev > bengali_pdf > Admin > Automated publishing >
+# Enable publishing from GitHub Actions, repository JehadurRE/bengali_pdf,
+# tag pattern v{{version}}
+# (The very first release, 0.1.0, must be published manually.)
 name: Publish to pub.dev
 
 on:
@@ -6,20 +12,27 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+*"
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
   publish:
-    environment: pub.dev
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC token for pub.dev
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@v1 # sets up the pub.dev OIDC credentials
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
       - name: Validate tag matches pubspec
         shell: bash
         run: |
           VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
           test "v$VERSION" = "$GITHUB_REF_NAME"
-      - name: Publish
-        run: dart pub publish --force
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter pub publish --dry-run
+      - run: dart pub publish --force

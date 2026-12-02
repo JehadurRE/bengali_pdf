@@ -68,6 +68,8 @@ class BengaliShapedText extends pw.Widget {
     box = constraints.constrainRect(width: naturalWidth, height: naturalHeight);
   }
 
+  /// Paints the shaped glyphs and the invisible Unicode text layer at the
+  /// laid-out position.
   @override
   void paint(pw.Context context) {
     super.paint(context);
