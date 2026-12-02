@@ -36,6 +36,13 @@ jobs:
           flutter test test/manual/generate_shaped_validation_pdf_test.dart
           pdftotext -raw outputs/bengali_pdf_harfbuzz_validation.pdf outputs/extracted.txt
           python3 tool/verify_validation_extraction.py outputs/extracted.txt
+      - name: Verify PDFium (Chrome viewer) and pdf.js (Firefox viewer) text
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pdfium"
+          "$RUNNER_TEMP/pdfium/bin/pip" install --quiet 'pypdfium2>=5,<6'
+          "$RUNNER_TEMP/pdfium/bin/python" tool/verify_viewer_extraction.py outputs/bengali_pdf_harfbuzz_validation.pdf
+          npm install --no-save --no-package-lock --prefix tool 'pdfjs-dist@6'
+          node tool/verify_pdfjs_extraction.mjs outputs/bengali_pdf_harfbuzz_validation.pdf
 
   build:
     name: Build ${{ matrix.target }}
