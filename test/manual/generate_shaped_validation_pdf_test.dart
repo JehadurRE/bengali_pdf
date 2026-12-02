@@ -25,6 +25,8 @@ void main() {
         'বাংলা ভাষার সঠিক মুদ্রণে অক্ষর, যুক্তাক্ষর ও কারচিহ্নের অবস্থান অত্যন্ত গুরুত্বপূর্ণ। '
         'এই নথির প্রতিটি বাংলা গ্লিফ HarfBuzz দিয়ে OpenType GSUB/GPOS প্রয়োগ করে তৈরি হয়েছে।';
     const mixed = 'Mixed: বাংলাদেশ 2026 — মূল্য ৳৫০০।';
+    const reph = 'রেফ: র্ক কর্ম ধর্ম সূর্য কার্তিক।';
+    const joiners = 'যুক্তবর্ণ ভাঙা: ক্\u200cষ র\u200c্য র\u200d্য।';
 
     final widgets = <pw.Widget>[
       await textBuilder.build(title, fontSize: 24),
@@ -43,6 +45,10 @@ void main() {
       ),
       pw.SizedBox(height: 12),
       await textBuilder.build(mixed, fontSize: 16),
+      pw.SizedBox(height: 12),
+      await textBuilder.build(reph, fontSize: 18),
+      pw.SizedBox(height: 12),
+      await textBuilder.build(joiners, fontSize: 18),
     ];
 
     final document = pw.Document(

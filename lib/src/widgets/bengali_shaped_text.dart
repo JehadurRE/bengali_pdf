@@ -10,9 +10,10 @@ import '../shaping/bengali_shaping.dart';
 /// The widget paints HarfBuzz glyph IDs at their exact advances and offsets.
 /// It wraps only at shaped-cluster boundaries, preferring whitespace and
 /// explicit newlines, so Bengali conjuncts and combining-mark clusters are
-/// never split. The visible shaped CIDs also carry cluster-aware Unicode
-/// mappings, giving viewers one text layer for rendering, selection, copying,
-/// search, and highlight geometry.
+/// never split. Each cluster is written as one selectable unit: an invisible
+/// Unicode anchor as wide as the cluster's shaped advance, followed by the
+/// visible glyphs at their exact HarfBuzz offsets, so viewers get gap-free
+/// text geometry for selection, copying, search, and highlighting.
 class BengaliShapedText extends pw.Widget {
   /// Creates a shaped text widget.
   BengaliShapedText({
@@ -78,6 +79,7 @@ class BengaliShapedText extends pw.Widget {
 
     context.canvas.setFillColor(color);
     for (final line in _lines) {
+      final units = <_TextUnit>[];
       var penX = box!.left;
       var penY = baseline;
       for (final cluster in line.clusters) {
@@ -88,27 +90,43 @@ class BengaliShapedText extends pw.Widget {
         if (source == '\n' || source == '\r\n') {
           continue;
         }
-        final clusterCids = pdfFont.registerCluster(
-          cluster.glyphs.map((glyph) => glyph.glyphId).toList(growable: false),
-          source,
-        );
-        final encodedCluster = clusterCids.map(pdfFont.encodeCid).join();
-        final firstGlyph = cluster.glyphs.first;
-        context.canvas.drawString(
-          pdfFont,
-          fontSize,
-          encodedCluster,
-          penX + firstGlyph.xOffset * scale,
-          penY + firstGlyph.yOffset * scale,
-        );
+        final advance = _clusterWidth(cluster) * scale;
+        // A cluster without its own advance (for example a stand-alone
+        // ZWNJ, or a conjunct part HarfBuzz reports as a separate cluster
+        // that is drawn back over the previous one) joins the preceding
+        // unit. Otherwise viewers see a zero-width character and either
+        // drop it or break the word around it.
+        final unit = units.isNotEmpty && (advance == 0 || _isJoinerOnly(source))
+            ? units.last
+            : (units..add(_TextUnit(penX, penY))).last;
+        unit.text.write(source);
+        unit.advance += advance;
         for (final glyph in cluster.glyphs) {
+          unit.glyphIds.add(glyph.glyphId);
+          unit.positions.add((
+            penX + glyph.xOffset * scale - unit.x,
+            penY + glyph.yOffset * scale - unit.y,
+          ));
           penX += glyph.xAdvance * scale;
           penY += glyph.yAdvance * scale;
         }
       }
+      for (final unit in units) {
+        final encoded = pdfFont.encodeUnit(
+          text: unit.text.toString(),
+          advance: unit.advance,
+          fontSize: fontSize,
+          glyphIds: unit.glyphIds,
+          positions: unit.positions,
+        );
+        context.canvas.drawString(pdfFont, fontSize, encoded, unit.x, unit.y);
+      }
       baseline -= lineHeight;
     }
   }
+
+  static bool _isJoinerOnly(String source) =>
+      source.runes.every((rune) => rune == 0x200c || rune == 0x200d);
 
   List<_ShapedLine> _wrap(
     List<BengaliShapedCluster> clusters,
@@ -219,6 +237,17 @@ class BengaliShapedText extends pw.Widget {
         (width, cluster) => width + _clusterWidth(cluster),
       ) *
       scale;
+}
+
+class _TextUnit {
+  _TextUnit(this.x, this.y);
+
+  final double x;
+  final double y;
+  final StringBuffer text = StringBuffer();
+  double advance = 0;
+  final List<int> glyphIds = <int>[];
+  final List<(double, double)> positions = <(double, double)>[];
 }
 
 class _ShapedLine {

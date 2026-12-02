@@ -13,12 +13,13 @@ encoding.
 2. `HarfBuzzBengaliTextShaper` creates an OpenType-shaped run from the exact
    font bytes and face index that will be embedded.
 3. `BengaliPdfTextBuilder` reuses one shaped font across document widgets.
-4. `BengaliShapedText` wraps only at cluster boundaries, writes an invisible
-   logical Unicode run for each line, and paints shaped glyph IDs with their
-   x/y advances and offsets over that interaction layer.
+4. `BengaliShapedText` wraps only at cluster boundaries and writes each
+   shaped cluster as one selectable unit: an invisible anchor glyph carrying
+   the cluster's Unicode, followed by the visible glyph IDs at their exact
+   HarfBuzz x/y advances and offsets.
 5. `BengaliShapedPdfFont` embeds the source font and writes an explicit
-   CID-to-GID map. Its visible glyph CIDs deliberately have empty Unicode
-   mappings so extraction comes only from the logical layer.
+   CID-to-GID map. Anchor CIDs map to the unit's source text and are as wide
+   as its shaped advance; visible CIDs have zero width and map to U+200B.
 
 The older segmentation widgets remain migration helpers but use
 `package:pdf`'s nominal-glyph path and are not the production Bengali renderer.
@@ -50,8 +51,8 @@ The implemented path:
 
 1. shapes a directionally uniform run with the exact embedded font;
 2. lays out and wraps using shaped cluster advances;
-3. emits a width-aligned invisible Unicode run that supplies normal text
-   selection, copying, extraction, search, and highlight geometry; and
+3. emits one width-aligned invisible Unicode anchor per cluster that supplies
+   text selection, copying, extraction, search, and highlight geometry; and
 4. paints the shaped glyph IDs with their x/y advances and offsets while
    excluding those visual CIDs from logical extraction.
 
@@ -60,16 +61,39 @@ separate future backend—not a gate for the native 0.1.0 release—because it
 requires a maintained WebAssembly implementation of `BengaliTextShaper` with
 identical glyph, cluster, advance, offset, and in-memory font semantics.
 
-Each visual glyph remains independently positioned. Before painting it, the
-widget emits one invisible Unicode text operation for the source line and
-horizontally aligns its text matrix with the shaped line width. That operation
-gives viewers continuous geometry for selection and search highlighting. The
-visible shaped CIDs map to empty Unicode strings and are marked as PDF
-artifacts, so viewers cannot fall back to CID values and mix visual glyph codes
-into copied text. Extractors receive the logical line exactly once. The
-generated regression PDF is checked with Poppler
-in CI, while human review has confirmed conjuncts, vowel signs, reph/ra forms,
-wrapping, and mixed content.
+Each visual glyph remains independently positioned. Every cluster is wrapped
+in an `/ActualText` span and starts with an invisible (text rendering mode 3)
+anchor at the cluster origin. The anchor's ToUnicode entry is the cluster's
+logical source text and its PDF width is the cluster's shaped advance, so
+the anchors tile each line with no gaps or overlaps. A cluster with no
+advance of its own (a stand-alone ZWNJ/ZWJ, or a conjunct part that HarfBuzz
+reports separately and draws back over the previous cluster) joins the
+previous unit.
+
+The visible glyphs follow the anchor. Each one is a separate text object
+that starts exactly at the unit origin with a zero-width blank and reaches
+its HarfBuzz x offset through a TJ adjustment (y offsets use text rise).
+Their CIDs have zero width and map to U+200B rather than to an empty string:
+pdf.js treats an empty ToUnicode entry as missing and falls back to the raw
+CID, which leaks control characters into copied text and breaks search.
+
+These details come from how the three common viewer engines read text:
+
+- **Poppler** honours `/ActualText` and measures a span from its first to its
+  last glyph, so each unit ends with a zero-width blank at its advance.
+- **PDFium (Chrome)** also honours `/ActualText`, but sorts text objects by
+  start position and attaches the text to the first one; every object of a
+  unit therefore starts at the anchor's position. It ignores text objects
+  with an empty bounding box, so anchors always use an outlined glyph, and it
+  infers word spaces from glyph widths, so a space is written as its own
+  anchor rather than left to a gap.
+- **pdf.js (Firefox)** ignores `/ActualText` and drops `\p{Cf}` characters,
+  so it reads each anchor's Unicode and skips the U+200B visible glyphs.
+
+CI regenerates the validation PDF and checks the extracted text with Poppler
+(`pdftotext`), PDFium (`pypdfium2`, page text and search), and pdf.js
+(`getTextContent`). Human review has confirmed conjuncts, vowel signs,
+reph/ra forms, wrapping, and mixed content.
 
 ## API compatibility
 

@@ -9,7 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('embeds shaped glyphs as one selectable Unicode layer', () async {
+  test('writes an invisible anchor and positioned visible glyphs', () async {
     final bytes = await File(
       'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
     ).readAsBytes();
@@ -64,13 +64,24 @@ void main() {
     expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
     expect(pdfSource, contains('/CIDToGIDMap'));
     expect(pdfSource, contains('/ToUnicode'));
+    // CID 1 is the invisible anchor that carries the whole cluster.
     expect(pdfSource, contains('<0001> <099509CD09B7>'));
-    expect(pdfSource, contains('<0002> <>'));
-    expect(pdfSource, contains('<0003> <>'));
+    // Visible glyphs map to U+200B, never to an empty string: pdf.js treats an
+    // empty mapping as missing and leaks the raw CID as a control character.
+    expect(pdfSource, contains('<0002> <200B>'));
+    expect(pdfSource, contains('<0003> <200B>'));
+    expect(pdfSource, isNot(contains('> <>')));
     expect(pdfSource, contains('/ActualText <FEFF099509CD09B7>'));
-    expect(pdfSource, isNot(contains('/Artifact')));
-    expect(pdfSource, isNot(contains('3 Tr')));
-    expect(pdfSource, contains('<0001>'));
+    expect(pdfSource, contains('3 Tr [<0001>]TJ 0 Tr'));
+    // The virama is painted at its own HarfBuzz x offset (relative to the
+    // unit origin), not at the end of the previous glyph.
+    final kaAdvance =
+        parser.glyphInfoMap[kaGlyph]!.advanceWidth * parser.unitsPerEm;
+    final viramaX = (kaAdvance - 200) * 24 / parser.unitsPerEm;
+    expect(
+      pdfSource,
+      contains('0 0 Td [<0005> ${_pdfNum(-viramaX * 1000 / 24)} <0003>]TJ'),
+    );
   });
 
   test('one glyph can map to a multi-codepoint ligature cluster', () async {
@@ -110,7 +121,45 @@ void main() {
 
     expect(source, contains('<0001> <099509CD09B7>'));
     expect(source, contains('/ActualText <FEFF099509CD09B7>'));
-    expect(source, isNot(contains('/Artifact')));
-    expect(source, isNot(contains('3 Tr')));
+    expect(source, isNot(contains('> <>')));
   });
+
+  test(
+    'zero-advance and joiner-only clusters join the previous unit',
+    () async {
+      final bytes = await File(
+        'assets/fonts/noto_sans_bengali/NotoSansBengali-Variable.ttf',
+      ).readAsBytes();
+      final font = BengaliFont(
+        descriptor: const BengaliFontDescriptor(family: 'Noto Sans Bengali'),
+        bytes: bytes,
+      );
+      final builder = BengaliPdfTextBuilder(font: font);
+      final document = pw.Document(compress: false);
+      final zwnj = await builder.build('ক্\u200cষ', fontSize: 20);
+      final reph = await builder.build('কার্তিক চিহ্ন', fontSize: 20);
+      document.addPage(
+        pw.Page(build: (_) => pw.Column(children: [zwnj, reph])),
+      );
+      final source = latin1.decode(await document.save(), allowInvalid: true);
+
+      // HarfBuzz reports the ZWNJ as its own zero-advance cluster. It must be
+      // carried by the preceding anchor, or PDFium and pdf.js drop it.
+      expect(source, contains('/ActualText <FEFF099509CD200C>'));
+      expect(source, isNot(contains('/ActualText <FEFF200C>')));
+      // Reph + pre-base i-kar stays one logical unit in source order.
+      expect(source, contains('/ActualText <FEFF09B009CD09A409BF>'));
+      // The conjunct part of হ্ন that HarfBuzz reports separately (zero
+      // advance) is merged, so copying never splits the conjunct.
+      expect(source, contains('/ActualText <FEFF09B909CD09A8>'));
+      expect(source, isNot(contains('> <>')));
+    },
+  );
+}
+
+String _pdfNum(double value) {
+  final text = value.toStringAsFixed(5);
+  return text.contains('.')
+      ? text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+      : text;
 }

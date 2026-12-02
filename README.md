@@ -35,8 +35,8 @@ while painting the GSUB/GPOS glyph IDs and positions required by Bengali.
 A Bengali Unicode font alone is insufficient. Bengali conjuncts and dependent
 vowel marks require OpenType GSUB/GPOS shaping. `bengali_pdf` shapes each run
 with HarfBuzz using the exact font face that is embedded in the PDF, then paints
-the returned glyph IDs, advances, and offsets. A separate invisible Unicode
-text run is aligned to each visible line. Viewers use that logical layer for
+the returned glyph IDs, advances, and offsets. An invisible Unicode anchor is
+aligned to each shaped cluster. Viewers use that logical layer for
 selection, copying, extraction, search, and visible search highlights, while
 the independently positioned Type 0 glyphs remain the rendered output.
 
@@ -174,10 +174,12 @@ font is embedded only once.
 
 > [!NOTE]
 > Human review of the validation PDF confirmed conjuncts, vowel signs, reph/ra
-> forms, wrapping, and mixed content. The invisible logical Unicode layer gives
-> extraction and interaction a normal text-run geometry; visible shaped glyph
-> CIDs have empty Unicode mappings to prevent duplicate extraction. CI verifies
-> the PDF structure and runs exact Poppler extraction on the regression fixture.
+> forms, wrapping, and mixed content. Each shaped cluster carries an invisible
+> Unicode anchor as wide as the cluster, so extraction and interaction get a
+> normal text-run geometry; visible shaped glyph CIDs are zero-width and map
+> to U+200B to prevent duplicate extraction. CI checks the regression fixture
+> with Poppler (`pdftotext`), PDFium (the engine in Chrome's viewer), and
+> pdf.js (Firefox's viewer), including reph and ZWNJ cases.
 
 ## Licensing and attribution
 

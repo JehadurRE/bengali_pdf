@@ -7,6 +7,12 @@ Initial professional fork maintained by JehadurRE.
 > Windows debug build are complete. Web remains a separately tracked WASM
 > backend and is not part of the native 0.1.0 release.
 
+- Fixed shaped rendering and text extraction across viewers: every glyph is
+  painted at its HarfBuzz offset again (reph, u-kar, nukta and conjunct
+  parts were drawn in the wrong place), pdf.js no longer leaks control
+  characters into copied text, and Chrome's viewer (PDFium) no longer splits
+  words or drops spaces and ZWNJ. CI now checks extraction with Poppler,
+  PDFium, and pdf.js, including reph and ZWNJ cases.
 - Renamed the package to `bengali_pdf` with legal attribution to the upstream
   BSD-licensed `bangla_pdf` project.
 - Added lossless mixed-script segmentation that preserves Unicode, line breaks,
