@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, chore/pub-publish-prep]
   pull_request:
 
 permissions:
