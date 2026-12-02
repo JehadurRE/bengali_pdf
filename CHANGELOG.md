@@ -1,4 +1,4 @@
-## 0.1.0 - Unreleased
+## 0.1.0
 
 Initial professional fork maintained by JehadurRE.
 
@@ -7,6 +7,8 @@ Initial professional fork maintained by JehadurRE.
 > Windows debug build are complete. Web remains a separately tracked WASM
 > backend and is not part of the native 0.1.0 release.
 
+- Updated to `harfbuzz_ffi` ^0.5.1 (HarfBuzz 14.4, `native_toolchain_c` build
+  hook); the minimum SDK is now Dart 3.13 / Flutter 3.47.
 - Fixed shaped rendering and text extraction across viewers: every glyph is
   painted at its HarfBuzz offset again (reph, u-kar, nukta and conjunct
   parts were drawn in the wrong place), pdf.js no longer leaks control
