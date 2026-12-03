@@ -5,13 +5,7 @@
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
-import 'package:pdf/src/pdf/format/array.dart';
-import 'package:pdf/src/pdf/format/dict.dart';
-import 'package:pdf/src/pdf/format/num.dart';
-import 'package:pdf/src/pdf/format/stream.dart';
-import 'package:pdf/src/pdf/format/string.dart';
-import 'package:pdf/src/pdf/obj/object.dart';
-import 'package:pdf/src/pdf/obj/object_stream.dart';
+import 'package:pdf/src/priv.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 /// A `package:pdf` font bridge that addresses glyphs by shaped glyph ID.
