@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Remove an unnecessary import flagged by static analysis.
+
 ## 0.1.0
 
 Initial professional fork maintained by JehadurRE.

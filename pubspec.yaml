@@ -1,6 +1,6 @@
 name: bengali_pdf
 description: HarfBuzz-shaped, searchable Bengali PDF text for native Flutter platforms, with bundled Noto Sans Bengali and custom font providers.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/JehadurRE/bengali_pdf
 repository: https://github.com/JehadurRE/bengali_pdf
 issue_tracker: https://github.com/JehadurRE/bengali_pdf/issues
